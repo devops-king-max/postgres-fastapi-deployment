@@ -3,7 +3,8 @@
 How the `k8s-event-api` FastAPI service is deployed on AWS with Terraform, why
 it is built this way, and what it costs per month. Deployment, verification and
 cleanup steps are in the [repository README](../README.md); Terraform variables
-and operational detail are in [README.md](README.md).
+and operational detail are in [README.md](README.md). A proposed serverless
+variant (Lambda behind API Gateway) is described in [DESIGN-lambda.md](DESIGN-lambda.md).
 
 ## 1. Architecture
 
