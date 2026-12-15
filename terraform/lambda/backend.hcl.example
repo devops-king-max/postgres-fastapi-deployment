@@ -1,0 +1,7 @@
+# Copy to backend.hcl (git-ignored) and run: terraform init -backend-config=backend.hcl
+# Same bucket and lock table as the ECS stack (terraform/bootstrap), own key.
+bucket         = "tfstate-<account-id>-us-east-1"
+key            = "fastapi-postgres-lambda/terraform.tfstate"
+region         = "us-east-1"
+dynamodb_table = "terraform-locks"
+encrypt        = true

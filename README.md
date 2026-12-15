@@ -21,6 +21,7 @@ Clients ── Route 53 (aethrclothes.shop) ──► ALB :443 (public subnets, 
 |---|---|
 | This README | Deployment, verification and cleanup |
 | [terraform/DESIGN.md](terraform/DESIGN.md) | Architecture, design decisions and estimated AWS costs (about $130/month) |
+| [terraform/DESIGN-lambda.md](terraform/DESIGN-lambda.md) | Proposed variant on AWS Lambda + API Gateway: architecture, app changes, cost (about $64/month) and cutover plan; not implemented yet |
 | [terraform/README.md](terraform/README.md) | Terraform variables, modules and operational detail |
 | [docs/local-docker-and-kubernetes.md](docs/local-docker-and-kubernetes.md) | Running the app locally with Docker Compose or Kubernetes |
 
@@ -30,6 +31,7 @@ Clients ── Route 53 (aethrclothes.shop) ──► ALB :443 (public subnets, 
 |---|---|
 | `k8s-event-api/` | The FastAPI application and its Dockerfile (the image that is deployed) |
 | `terraform/` | Root Terraform stack: `vpc`, `alb`, `ecs`, `ecr`, `rds`, `dns`, `monitoring` modules |
+| `terraform/lambda/` | Standalone Terraform root for the Lambda variant (see [DESIGN-lambda.md](terraform/DESIGN-lambda.md)); own state key |
 | `terraform/bootstrap/` | One-time stack: S3 state bucket, DynamoDB lock table, GitHub OIDC provider, CI roles |
 | `.github/workflows/deploy.yml` | Plan on pull requests, build and apply on `main` |
 | `compose-demo/` | Local Docker Compose demo (not deployed to AWS) |
