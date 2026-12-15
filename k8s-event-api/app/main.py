@@ -1,3 +1,4 @@
+import json
 import os
 import socket
 from datetime import datetime
@@ -17,7 +18,39 @@ DB_HOST = os.getenv("DB_HOST", "postgres-service")
 DB_PORT = int(os.getenv("DB_PORT", "5432"))
 DB_NAME = os.getenv("DB_NAME", "events_db")
 DB_USER = os.getenv("DB_USER", "events_user")
-DB_PASSWORD = os.getenv("DB_PASSWORD", "events_password")
+
+
+def _resolve_db_password() -> str:
+    """DB_PASSWORD wins (ECS injects it, local runs set it); else DB_SECRET_ARN.
+
+    Lambda cannot inject a Secrets Manager value into an environment variable
+    the way the ECS `secrets` block does, so the function reads the secret once
+    per cold start. Failing here fails the init on purpose: a function without
+    credentials must not report ready.
+    """
+    password = os.getenv("DB_PASSWORD")
+    if password:
+        return password
+
+    secret_arn = os.getenv("DB_SECRET_ARN")
+    if not secret_arn:
+        return "events_password"
+
+    # Imported lazily: ECS and local runs never need boto3 at import time.
+    import boto3
+    from botocore.config import Config
+
+    # Short timeouts: the Lambda init phase is limited to 10 s, and a missing
+    # VPC endpoint would otherwise hang until botocore's 60 s default.
+    client = boto3.client(
+        "secretsmanager",
+        config=Config(connect_timeout=2, read_timeout=3, retries={"max_attempts": 2}),
+    )
+    secret = client.get_secret_value(SecretId=secret_arn)
+    return json.loads(secret["SecretString"])["password"]
+
+
+DB_PASSWORD = _resolve_db_password()
 
 HOSTNAME = socket.gethostname()
 
@@ -52,6 +85,10 @@ def get_connection():
     )
 
 
+# Arbitrary constant shared by every instance of this app.
+SCHEMA_LOCK_ID = 7_402_311
+
+
 def init_db():
     create_table_sql = """
     CREATE TABLE IF NOT EXISTS events (
@@ -66,6 +103,10 @@ def init_db():
     conn = get_connection()
     try:
         with conn.cursor() as cur:
+            # Many Lambda environments can cold-start at once, and concurrent
+            # CREATE TABLE IF NOT EXISTS can fail with a unique violation on
+            # the catalog. The transaction-scoped lock serialises them.
+            cur.execute("SELECT pg_advisory_xact_lock(%s);", (SCHEMA_LOCK_ID,))
             cur.execute(create_table_sql)
         conn.commit()
     finally:
